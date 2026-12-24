@@ -1,0 +1,7 @@
+# Store and check out all text files with LF, on every OS.
+# Prevents CRLF from breaking shell scripts and Dockerfiles in Linux containers.
+* text=auto eol=lf
+
+# Windows-only scripts need CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
