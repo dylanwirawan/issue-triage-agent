@@ -74,12 +74,26 @@
 
 **Why:** v1's dev errors showed that `other` held labels that fit better elsewhere. Fixing only the labels behind those errors would bend the answer key toward the model's guesses, so every label in `other` was reviewed by the same rule. The groups are locked because changing them changes the answer key, which would make prompt versions impossible to compare. A test fails if the mapping changes.
 
+## 2026-12-24: Keep prompt v2 and stop tuning
+
+**Decision:** Prompt v2 is final. No v3.
+
+**Alternatives:** Go back to v1, or write a v3 to fix what v2 made worse.
+
+**Why:** v2 raised dev area accuracy from 80.8% to 83.8% (paired 95% interval for the gap: 0.3 to 5.5 points) without hurting type accuracy. It fixed the mix-ups it targeted: chat issues predicted as agents fell from 8 to 2, and terminal issues predicted as chat fell from 8 to 2.
+
+**What got worse:** `models` F1 fell from 0.848 to 0.759. Recall went from 14 of 15 to 11 of 15, and all 3 newly wrong answers were bring-your-own-key issues sent to agents or terminal. `accessibility` F1 fell from 0.667 to 0.571, on 8 issues. Area macro-F1 showed no clear gain (+0.011, interval -0.024 to 0.040). A v3 would be chasing a handful of dev issues, which risks fitting the prompt to dev instead of improving it.
+
 ## Prompt log
 
 Dev scores come from `scripts/report_run.py`. Type uses the natural 500 dev issues, and area uses the 364 of them with an area label. Question recall is listed separately for the 14 dev questions and the 40 tuning questions. The prompt ID is the start of the prompt file's SHA-256 hash, which is also in the run folder's name.
 
 | Version | Date | Prompt ID | Commit | Model | Type accuracy | Type macro-F1 | Area accuracy | Area macro-F1 | Question recall | Change |
 |---|---|---|---|---|---|---|---|---|---|---|
-| v1 | 2026-12-24 | `1bf23777` | `aa2fd21` | Claude Haiku 5.5, low effort | 91.2% | 0.675 | 77.2% | 0.770 | 2/14, 12/40 | First version |
+| v1 | 2026-12-24 | `1bf23777` | `aa2fd21` | Claude Haiku 5.5, low effort | 91.2% | 0.675 | 77.2% | 0.770 | 2/14, 12/40 | First version, scored with the original area groups |
+| v1 rescored | 2026-12-24 | `1bf23777` | `4bf0fd6` | same predictions | 91.2% | 0.675 | 80.8% | 0.807 | 2/14, 12/40 | Same predictions, scored with the locked area groups |
+| v2 | 2026-12-24 | `bfc525bf` | not committed yet | Claude Haiku 5.5, low effort | 91.4% | 0.679 | 83.8% | 0.818 | 2/14, 12/40 | Area guidance only: chat vs. agents, chat's terminal commands, a clear definition of `other`, and the moved labels |
+
+v2 vs. v1 rescored, on the same issues: area accuracy +3.0 points (paired 95% interval 0.3 to 5.5), area macro-F1 +0.011 (-0.024 to 0.040), type accuracy +0.2 points (-0.4 to 1.0). v2's area guidance was written after seeing v1's dev errors, so the dev gain may be a little optimistic.
 
 Baselines on the same issues: template rules get 82.0% type accuracy (macro-F1 0.496), always guessing `bug` gets 71.6% (0.278), and always guessing `agents` gets 27.2% area accuracy (0.039).

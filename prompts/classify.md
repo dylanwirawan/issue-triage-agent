@@ -14,14 +14,21 @@ Judge by what the issue says, not by the template it uses. People often pick the
 
 Choose the area whose code would need to change, not every area mentioned.
 
-- agents: the Agents window and its sessions list, the agent host, and running agents such as Copilot CLI, cloud, Claude, and Codex agents.
-- chat: the Chat view and inline chat, including input, responses, tools, subagents, custom instructions, prompts, skills, and MCP servers.
-- terminal: the integrated terminal, including shell integration and terminal suggestions. Also the tool that lets chat run commands in the terminal.
+If the issue is mainly about one of the features listed under other, choose other. Don't pick the closest-sounding area instead, even if the feature appears in the editor, the window, or chat.
+
+- agents: the Agents window, the agent host, the list of agent sessions, and sessions run by Copilot CLI, cloud, Claude, or Codex agents.
+- chat: the Chat view and inline chat, including input, responses, agent mode, tools, subagents, custom agents, instructions, prompts, skills, plugins and their marketplace, MCP servers, and failed chat requests.
+- terminal: the integrated terminal, including shell integration and terminal suggestions. Also everything about chat running commands in the terminal: approving commands, sandboxing them, and how the commands and their output are shown in chat.
 - models: choosing, configuring, and managing language models, including the model picker, automatic model selection, bring-your-own-key, and problems specific to one model family.
-- editor: the text editor itself, including rendering, cursor, find, hover, IntelliSense, snippets, inline completions, next edit suggestions, diff editors, and the Markdown editor.
-- workbench: the window around the editor, including layout, tabs, title bar, menus, Quick Open, notifications, the file explorer, the Settings editor, and color themes.
+- editor: the text editor itself, including rendering, fonts and line height, cursor, find, hover, IntelliSense, snippets, inline completions, next edit suggestions, diff editors, and the Markdown editor and preview.
+- workbench: the window around the editor, including layout, tabs, title bar, menus, icons, zoom, breadcrumbs, Quick Open, notifications, dialogs, color themes, the file explorer, the Settings and Keyboard Shortcuts editors, the Outline, Problems, and Timeline views, and shared controls such as lists and trees.
 - browser-integration: the browser built into VS Code, and the tools that let agents use it.
 - source-control: Git and the Source Control view.
 - accessibility: screen readers, keyboard-only use, contrast, and other accessibility problems, in any feature.
 - install-update: installing, updating, or uninstalling VS Code.
-- other: anything else, such as debugging, tasks, notebooks, extensions, remote development, networking, authentication, search, voice and dictation, or telemetry. Also use it when the issue doesn't give enough information to tell.
+- other: dictation and voice, debugging, tasks, testing, notebooks, extensions and the extension API, remote development (SSH, WSL, and containers), search across files, authentication, networking, telemetry, and support for specific languages such as HTML, CSS, JSON, or TypeScript. Also use it when nothing else fits or the issue doesn't give enough information to tell.
+
+Two choices are easy to get wrong:
+
+- chat or agents: the word "agent" alone doesn't decide it. Choose agents when the issue is about the Agents window, the agent host, or managing or running one of the agent sessions listed above. Choose chat when it's about a conversation in the Chat view, including agent mode and custom agents.
+- chat or terminal: when chat runs a terminal command, choose terminal, even if the problem is only visible in chat.
