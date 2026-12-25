@@ -43,3 +43,6 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Pulled issue data (regenerate with scripts/pull_issues.py)
+data/
