@@ -15,3 +15,43 @@
 **Alternatives:** Put every question in the main set, or balance the three types evenly.
 
 **Why:** The natural mix makes overall accuracy reflect the real mix of typed issues. Questions are rare (about 3% of the pool), so the main set alone gives a noisy question score, and the extra set gives a steadier recall number. It can't measure precision, because it contains only questions.
+
+## 2026-12-24: Split 500 dev / 1,500 test, and set aside 40 questions for tuning
+
+**Decision:** Split the 2,000 issues into 500 dev and 1,500 test, stratified by type with a fixed seed. Move 40 random issues from the extra questions into a separate tuning file, and keep the other 147 for scoring only.
+
+**Alternatives:** A plain random split, a split by date, or tuning on the dev set's questions alone.
+
+**Why:** The 2,000 contain only 54 questions, so a plain random split could leave dev or test with very few. Stratifying keeps the same mix in both, but still gives dev only about 14 questions, too few to tune on. The 40 extra ones fix that without touching the test set. The cost is a smaller scoring-only set (147 instead of 187). A date split would better test how the classifier handles future issues, so that remains untested.
+
+## 2026-12-24: Group area labels into 11 areas
+
+**Decision:** Predict one of 11 area groups instead of individual labels. An issue with several groups counts as correct if the prediction matches any of them.
+
+**Alternatives:** Predict the 25 most common labels, or use fewer groups with a bigger `other`.
+
+**Why:** The unscored issues use 344 different area labels, many of them overlapping, such as `chat` and `chat-agent`. An earlier draft of the groups left 45% of issues in `other`. Adding `editor` and `workbench` and widening the rest cut that to 18%. The cost is less detail: the classifier says "chat", not which part of chat.
+
+## 2026-12-24: Compare against template rules, not just "always guess bug"
+
+**Decision:** Add a second type baseline that guesses from hints in the text, such as template comments, and guesses `bug` when there are none.
+
+**Alternatives:** Only compare against "always guess `bug`", or strip the hints from the text.
+
+**Why:** More than a third of unscored issues contain a hint. Without this baseline, a good score could just mean the model read the template. Stripping the hints would make the input less realistic, since they are there when an issue is filed.
+
+## 2026-12-24: Start with Claude Haiku 5.5, and set the bar for switching in advance
+
+**Decision:** Use Claude Haiku 5.5 at low effort. Switch to Claude Sonnet 5.6 only if it wins by at least 3 points on type accuracy or area macro-F1 on dev, and a paired bootstrap 95% interval for that gap excludes zero.
+
+**Alternatives:** Start with a bigger model, or pick whichever scores higher.
+
+**Why:** Haiku costs about 1/20 as much per token as Sonnet. On 500 issues, a small gap can be luck. The bootstrap checks for that by resampling the same issues for both models, and the 3-point minimum asks whether the gap is worth paying for. Setting the rule first stops us from choosing it to fit the result.
+
+## 2026-12-24: The final run happens once, but can resume
+
+**Decision:** The test run needs a `--final` flag and committed code. If interrupted, it resumes only with the same commit, prompt, model, and data, and skips finished issues.
+
+**Alternatives:** Restart from scratch after a failure, or allow reruns freely.
+
+**Why:** Rerunning after seeing results would turn the test set into a second dev set. Network failures say nothing about accuracy, so they are retried instead of being scored as wrong.

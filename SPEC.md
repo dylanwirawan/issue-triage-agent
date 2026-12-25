@@ -11,7 +11,7 @@ v1 is the classifier and its evaluation, scoped to 2–3 days. The full triage w
 - **Read-only. Never post to the real repo.** v1 only reads public issues and writes local files.
 - **Real data only.** No synthetic issues, except in unit tests.
 - **Every number in the README has to come from the eval script's output.** No estimates.
-- **The test set stays held out.** Prompts are tuned on the dev set only.
+- **The test set stays held out.** Prompts are never tuned on the test set or the scoring-only questions.
 
 ## v1 scope
 
@@ -40,13 +40,15 @@ These are Python scripts and local files. v1 has no server, database, or orchest
 ### Labels being predicted
 
 - **Type:** one of `bug`, `feature-request`, or `question` (the repo's label is `*question`). Docs is dropped as a type because no docs type label turned up in the data check.
-- **Area:** one of a fixed list of feature-area labels, plus `other` for the long tail. The list is built from the pulled data, excluding the test set. Issues with no area label are left out of area scoring.
+- **Area:** one of 11 groups: `agents`, `chat`, `terminal`, `models`, `editor`, `workbench`, `browser-integration`, `source-control`, `accessibility`, `install-update`, or `other`. Each covers several related labels. The groups were chosen using label descriptions and unscored issues only.
 
 ### Sampling
 
 - **Pool:** closed issues created Oct 2025–Sep 2026 with exactly one type label.
 - **Main set:** 2,000 issues drawn at random with a fixed seed, keeping the pool's natural mix of types (`data/issues.jsonl`).
-- **Extra questions:** every question in the pool that wasn't drawn (`data/questions_extra.jsonl`). This file is only for scoring. Never use it to tune prompts, pick few-shot examples, or choose labels.
+- **Dev / test split:** the 2,000 are split into 500 dev and 1,500 test, stratified by type with a fixed seed.
+- **Extra questions:** the 187 questions in the pool that weren't drawn. 40 random ones go to a tuning file (`data/questions_tuning.jsonl`). The other 147 stay in `data/questions_extra.jsonl`, which is only for scoring: never use it to tune prompts, pick few-shot examples, or choose labels.
+- **What each set is for:** prompts are tuned on the dev set, the 40 tuning questions, and unscored issues. The test set and the 147 extra questions are run once, after the prompt is final.
 
 ### Data check (2026-12-23)
 
@@ -59,11 +61,27 @@ A quick look at 500 closed issues: up to 100 each from the 10th–20th of Oct 20
 ### Evaluation
 
 - **Type metrics (required):** precision, recall, and F1 for each type, plus macro-F1 and overall accuracy.
-- **Type baseline (required):** the report shows the same metrics for "always guess `bug`" next to the classifier's. The classifier has to beat it. Macro-F1 matters because always guessing `bug` gets high accuracy while missing every other type.
-- **Area metrics:** the same metrics per area label, next to an "always guess the most common area" baseline.
+- **Type baselines (required):** the report shows the same metrics for two baselines next to the classifier's, and the classifier has to beat both:
+  - **Always guess `bug`.** This gets high accuracy while missing every other type, which is why macro-F1 matters.
+  - **Template rules.** Guess the type from the hints below, and guess `bug` when there's no hint. This shows what the classifier adds beyond reading the template.
+- **Area metrics:** issues with no area label are skipped, and the report says how many. A prediction is correct if it matches any of the issue's area groups. The report also shows macro-F1, accuracy on issues with exactly one group, and an "always guess the most common group" baseline.
+- **Area F1 with several groups:** a match counts as a hit for the predicted group, and the issue's other groups don't count as missed. A miss counts against the predicted group and every group the issue has.
+- **Type hints:** some issue text gives the type away, such as a `feature_request_template` comment or a "Type: Bug" line. The text is sent as is, and the report also shows type accuracy on issues without hints.
 - **Cost and latency** per issue.
-- **Extra questions:** questions that weren't sampled are scored in a separate section and never mixed into overall accuracy, macro-F1, or any other main-set number. Every issue in that set is a question, so it can only measure recall. Question precision and F1 come from the main test set.
+- **Dev scoring:** accuracy, precision, F1, and all baselines use the natural 500 only. The 40 tuning questions are used for question recall only.
+- **Extra questions:** the 147 scoring-only questions get a separate section and are never mixed into overall accuracy, macro-F1, or any other main-set number. Every issue in that set is a question, so it can only measure recall. Question precision and F1 come from the main test set.
+- **Failed calls:** network and rate-limit errors are retried and never counted as wrong. If they persist, the run stops and can be resumed. A refused or invalid answer gets one retry, then counts as wrong, and the report says how many there were.
 - **Output:** a markdown report, regenerated on every run.
+
+### Model choice
+
+- **Default:** Claude Haiku 5.5 at low effort.
+- **Switch to Claude Sonnet 5.6 only if both are true on the natural 500 dev issues:** it beats Haiku by at least 3 points on type accuracy or area macro-F1, and a paired bootstrap 95% interval for that same gap excludes zero.
+
+### The final run
+
+- It needs an explicit `--final` flag and committed code and prompt, and it runs once.
+- An interrupted run can resume only with the same commit, prompt, model, and data. Finished issues are not sent again.
 
 ### Known limits (state these in the README)
 
@@ -80,11 +98,6 @@ A quick look at 500 closed issues: up to 100 each from the 10th–20th of Oct 20
 | 2. Classify | Dev/test split, area list, prompts, classifier with usage logging |
 | 3. Evaluate | Eval script, baseline, report on the held-out test set |
 | 4. Write up | README with real numbers, setup steps, and known limits |
-
-### Open decisions
-
-- Split sizes, and whether to split randomly or by date (step 2)
-- Which Claude model to use (step 2)
 
 ## v2 (deferred)
 
