@@ -55,3 +55,13 @@
 **Alternatives:** Restart from scratch after a failure, or allow reruns freely.
 
 **Why:** Rerunning after seeing results would turn the test set into a second dev set. Network failures say nothing about accuracy, so they are retried instead of being scored as wrong.
+
+## Prompt log
+
+Dev scores come from `scripts/report_run.py`. Type uses the natural 500 dev issues, and area uses the 364 of them with an area label. Question recall is listed separately for the 14 dev questions and the 40 tuning questions. The prompt ID is the start of the prompt file's SHA-256 hash, which is also in the run folder's name.
+
+| Version | Date | Prompt ID | Commit | Model | Type accuracy | Type macro-F1 | Area accuracy | Area macro-F1 | Question recall | Change |
+|---|---|---|---|---|---|---|---|---|---|---|
+| v1 | 2026-12-24 | `1bf23777` | `aa2fd21` | Claude Haiku 5.5, low effort | 91.2% | 0.675 | 77.2% | 0.770 | 2/14, 12/40 | First version |
+
+Baselines on the same issues: template rules get 82.0% type accuracy (macro-F1 0.496), always guessing `bug` gets 71.6% (0.278), and always guessing `agents` gets 27.2% area accuracy (0.039).

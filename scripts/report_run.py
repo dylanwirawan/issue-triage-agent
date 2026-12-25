@@ -10,9 +10,9 @@ import statistics
 from collections import Counter
 
 from scripts.pull_issues import Issue
-from scripts.run_classifier import DATA_DIR, SOURCES, load_finished, load_items
-from service.labels import area_groups, template_rules_type, type_hint
-from service.scoring import label_scores, ratio
+from scripts.run_classifier import DATA_DIR, load_finished, load_items
+from service.labels import AREAS, TYPES, area_groups, template_rules_type, type_hint
+from service.scoring import bootstrap_interval, confusion, label_scores, ratio, wilson_interval
 
 # The most common area group among unscored issues, so no scored issue influenced it.
 COMMON_AREA = "agents"
@@ -21,46 +21,99 @@ MAIN_SOURCES = {"dev", "test"}
 Row = tuple[Issue, dict]
 
 
-def type_scores(rows: list[Row], predictions: list[str | None]) -> dict:
-    return label_scores([{issue.type} for issue, _ in rows], predictions)
+def pct(interval: tuple[float, float]) -> str:
+    return f"{interval[0]:.1%} to {interval[1]:.1%}"
 
 
-def print_scores(name: str, scores: dict) -> None:
-    print(f"\n{name}: accuracy {scores['accuracy']:.1%}, macro-F1 {scores['macro_f1']:.3f}")
-    print(f"  {'':<21}{'count':>6}{'precision':>11}{'recall':>8}{'F1':>7}")
-    for label, s in scores["labels"].items():
+def print_comparison(truths: list[set[str]], guesses: dict[str, list[str | None]]) -> None:
+    """Compare the classifier (first entry) with its baselines, then show per-label scores."""
+
+    def score(name: str, key: str, rows: list[int]) -> float:
+        picked = guesses[name]
+        return label_scores([truths[i] for i in rows], [picked[i] for i in rows])[key]
+
+    n = len(truths)
+    print(f"\n  {'':<22}{'accuracy':>9}  {'95% interval':<17}{'macro-F1':>9}  95% interval")
+    for name, predictions in guesses.items():
+        s = label_scores(truths, predictions)
+        accuracy = bootstrap_interval(n, lambda rows: score(name, "accuracy", rows))
+        low, high = bootstrap_interval(n, lambda rows: score(name, "macro_f1", rows))
         print(
-            f"  {label:<21}{s['count']:>6}{s['precision']:>11.1%}{s['recall']:>8.1%}{s['f1']:>7.3f}"
+            f"  {name:<22}{s['accuracy']:>9.1%}  {pct(accuracy):<17}"
+            f"{s['macro_f1']:>9.3f}  {low:.3f} to {high:.3f}"
         )
+
+    first, *baselines = guesses
+    for name in baselines:
+        gap = score(first, "accuracy", range(n)) - score(name, "accuracy", range(n))
+        interval = bootstrap_interval(
+            n, lambda rows: score(first, "accuracy", rows) - score(name, "accuracy", rows)
+        )
+        print(f"  {first} minus {name.lower()}: {gap:+.1%} accuracy ({pct(interval)})")
+
+    for name, predictions in guesses.items():
+        print(f"\n  {name:<21}{'count':>6}{'precision':>11}{'recall':>8}{'F1':>7}")
+        for label, s in label_scores(truths, predictions)["labels"].items():
+            print(
+                f"  {label:<21}{s['count']:>6}{s['precision']:>11.1%}"
+                f"{s['recall']:>8.1%}{s['f1']:>7.3f}"
+            )
+
+
+def print_confusion(truths: list[str], predictions: list[str | None], order: tuple) -> None:
+    """Rows are maintainer labels and columns are predictions."""
+    pairs = confusion(truths, predictions)
+    columns = [*order, None] if None in predictions else list(order)
+    print("\n  Rows: maintainer label. Columns: prediction.")
+    print("  " + " " * 20 + "".join(f"{(name or 'none')[:9]:>10}" for name in columns))
+    for truth in order:
+        print(f"  {truth:<20}" + "".join(f"{pairs[truth, name] or '.':>10}" for name in columns))
 
 
 def print_type(title: str, rows: list[Row]) -> None:
     print(f"\n=== Type, {title} ({len(rows)} issues)")
     if not rows:
         return
-    print_scores("Claude", type_scores(rows, [r["type"] for _, r in rows]))
-    print_scores(
-        "Template rules", type_scores(rows, [template_rules_type(i.title, i.body) for i, _ in rows])
-    )
-    print_scores("Always guess bug", type_scores(rows, ["bug"] * len(rows)))
+    guesses = {
+        "Claude": [record["type"] for _, record in rows],
+        "Template rules": [template_rules_type(i.title, i.body) for i, _ in rows],
+        "Always guess bug": ["bug"] * len(rows),
+    }
+    print_comparison([{issue.type} for issue, _ in rows], guesses)
+    print_confusion([issue.type for issue, _ in rows], guesses["Claude"], TYPES)
+
+
+def print_question_recall(items: list[tuple[str, Issue]], records: dict[int, dict]) -> None:
+    print("\n=== Question recall, by file")
+    for source in dict.fromkeys(source for source, _ in items):
+        found = [
+            records[i.number]["type"] == "question"
+            for s, i in items
+            if s == source and i.type == "question"
+        ]
+        share = ratio(sum(found), len(found))
+        interval = pct(wilson_interval(sum(found), len(found)))
+        print(f"  {source + '.jsonl':<24}{share:>6.1%}  {sum(found)} of {len(found)} ({interval})")
 
 
 def print_area(rows: list[Row]) -> None:
     labeled = [(area_groups(issue.labels), record["area"]) for issue, record in rows]
     scored = [(truth, area) for truth, area in labeled if truth]
-    single = [(truth, area) for truth, area in scored if len(truth) == 1]
+    single = [(next(iter(truth)), area) for truth, area in scored if len(truth) == 1]
     print(f"\n=== Area ({len(scored)} issues, {len(rows) - len(scored)} skipped: no area label)")
     if not scored:
         return
-    truths = [truth for truth, _ in scored]
-    print_scores("Claude", label_scores(truths, [area for _, area in scored]))
-    baseline = label_scores(truths, [COMMON_AREA] * len(scored))
+    guesses = {
+        "Claude": [area for _, area in scored],
+        f"Always guess {COMMON_AREA}": [COMMON_AREA] * len(scored),
+    }
+    print_comparison([truth for truth, _ in scored], guesses)
+    right = sum(area == truth for truth, area in single)
     print(
-        f"\nAlways guess {COMMON_AREA}: accuracy {baseline['accuracy']:.1%}, "
-        f"macro-F1 {baseline['macro_f1']:.3f}"
+        f"\n  Issues with exactly one group: {ratio(right, len(single)):.1%}, "
+        f"{right} of {len(single)} ({pct(wilson_interval(right, len(single)))})"
     )
-    right = sum(area in truth for truth, area in single)
-    print(f"Issues with exactly one group: {ratio(right, len(single)):.1%} of {len(single)}")
+    print_confusion([truth for truth, _ in single], [area for _, area in single], AREAS)
 
 
 def print_cost(records: list[dict]) -> None:
@@ -114,17 +167,11 @@ def main() -> None:
         raise SystemExit(f"Error: the run isn't finished ({len(missing)} issues left)")
 
     main_rows = [(i, records[i.number]) for source, i in items if source in MAIN_SOURCES]
-    questions = [records[i.number] for source, i in items if source not in MAIN_SOURCES]
 
     print_type("all", main_rows)
-    print_type(
-        "no hints in the text", [r for r in main_rows if not type_hint(r[0].title, r[0].body)]
-    )
-    if questions:
-        found = sum(r["type"] == "question" for r in questions)
-        source = SOURCES[details["set"]][-1]
-        print(f"\n=== Extra questions ({source}.jsonl), recall only")
-        print(f"{ratio(found, len(questions)):.1%} ({found} of {len(questions)})")
+    print_type("with a hint", [r for r in main_rows if type_hint(r[0].title, r[0].body)])
+    print_type("without a hint", [r for r in main_rows if not type_hint(r[0].title, r[0].body)])
+    print_question_recall(items, records)
     print_area(main_rows)
     print_cost(list(records.values()))
     if args.errors:

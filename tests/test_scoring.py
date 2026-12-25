@@ -2,7 +2,7 @@
 
 import pytest
 
-from service.scoring import label_scores
+from service.scoring import bootstrap_interval, confusion, label_scores, wilson_interval
 
 
 def test_single_label_scores():
@@ -41,3 +41,31 @@ def test_no_usable_answer_is_wrong_but_not_a_false_alarm():
 
 def test_empty_input():
     assert label_scores([], [])["accuracy"] == 0
+
+
+def test_wilson_interval_matches_known_values():
+    assert wilson_interval(2, 14) == pytest.approx((0.040, 0.399), abs=0.001)
+    assert wilson_interval(0, 10) == pytest.approx((0, 0.278), abs=0.001)
+
+
+def test_bootstrap_interval_is_repeatable_and_close_to_the_formula():
+    right = [1] * 450 + [0] * 50
+
+    def accuracy(rows):
+        return sum(right[i] for i in rows) / len(rows)
+
+    interval = bootstrap_interval(500, accuracy)
+    assert interval == bootstrap_interval(500, accuracy)
+    assert interval == pytest.approx((0.874, 0.926), abs=0.006)  # 90% +/- 1.96 standard errors
+
+
+def test_paired_bootstrap_ignores_issues_both_get_the_same():
+    # Classifier A beats B on 20 of 500 issues and never loses, so the gap must stay above 0.
+    a_better = [1] * 20 + [0] * 480
+    low, high = bootstrap_interval(500, lambda rows: sum(a_better[i] for i in rows) / 500)
+    assert 0 < low < 0.04 < high
+
+
+def test_confusion_counts_each_pair():
+    pairs = confusion(["bug", "bug", "question"], ["bug", "question", None])
+    assert pairs["bug", "bug"] == pairs["bug", "question"] == pairs["question", None] == 1

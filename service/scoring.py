@@ -1,6 +1,9 @@
 """Scoring for type and area predictions. Pure functions: no files, no network."""
 
-from collections.abc import Sequence
+import math
+import random
+from collections import Counter
+from collections.abc import Callable, Sequence
 
 
 def ratio(part: int, whole: int) -> float:
@@ -50,3 +53,34 @@ def label_scores(truths: Sequence[set[str]], predictions: Sequence[str | None]) 
         "macro_f1": ratio(sum(s["f1"] for s in labels.values()), len(labels)),
         "labels": labels,
     }
+
+
+def bootstrap_interval(
+    count: int, measure: Callable[[list[int]], float], rounds: int = 2000, seed: int = 0
+) -> tuple[float, float]:
+    """A 95% interval for any score, from re-drawing the issues with replacement.
+
+    `measure` gets a list of issue positions and returns the score for those issues. To compare
+    two classifiers, have it return their difference: both are then scored on the same re-drawn
+    issues, which makes it a paired comparison.
+    """
+    rng = random.Random(seed)
+    results = sorted(measure(rng.choices(range(count), k=count)) for _ in range(rounds))
+    return results[int(rounds * 0.025)], results[int(rounds * 0.975) - 1]
+
+
+def wilson_interval(part: int, whole: int) -> tuple[float, float]:
+    """A 95% interval for a simple share. Unlike the bootstrap, it works for tiny counts."""
+    if not whole:
+        return 0.0, 1.0
+    z = 1.96
+    share = part / whole
+    center = share + z**2 / (2 * whole)
+    spread = z * math.sqrt(share * (1 - share) / whole + z**2 / (4 * whole**2))
+    scale = 1 + z**2 / whole
+    return max(0.0, (center - spread) / scale), min(1.0, (center + spread) / scale)
+
+
+def confusion(truths: Sequence[str], predictions: Sequence[str | None]) -> Counter:
+    """How often each (true label, predicted label) pair occurs."""
+    return Counter(zip(truths, predictions, strict=True))
