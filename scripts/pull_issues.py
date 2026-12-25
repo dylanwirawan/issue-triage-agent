@@ -280,6 +280,9 @@ def main() -> None:
         print("No GITHUB_TOKEN set: this will work, but more slowly.")
 
     data_dir = ROOT / "data"
+    if (data_dir / "dev.jsonl").exists():
+        # Rewriting questions_extra.jsonl would mix the tuning questions back into it.
+        raise SystemExit("Error: the data is already split. Nothing was changed.")
     try:
         with httpx.Client(headers=headers, timeout=30) as client:
             raw = pull_pool(
