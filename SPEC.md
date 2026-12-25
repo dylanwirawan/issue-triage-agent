@@ -1,112 +1,129 @@
-# Issue Triage Agent — Project Spec
+# Issue Triage Agent: Project Spec
 
 ## One-line pitch
 
-An AI workflow that triages new GitHub issues for a large open-source project. It classifies each issue, flags duplicates, checks whether the issue has enough information to act on, routes it, and drafts a first reply. Anything it isn't confident about goes to a human review queue. Its accuracy is measured against the labels the project's maintainers actually applied.
+An LLM classifier that predicts the type and feature area of GitHub issues in `microsoft/vscode`, scored against the labels already on those issues.
 
-## Why this project (portfolio goals)
-
-| Target role | What this project proves |
-|---|---|
-| Forward Deployed Engineer | Took a messy real-world workflow, automated it end to end, and proved it works with real data |
-| Solutions Engineer / Architect | Clear architecture, tradeoff decisions, a demo, and a design doc |
-| AI Automation Engineer | n8n orchestration, webhooks, REST connectors, Python middleware, error handling, alerting, rate limits |
-| AI Strategy Consultant | Before/after measurement: accuracy, cost per issue, maintainer time saved |
-| AI Engineer | Multi-step LLM pipeline, embeddings and retrieval for duplicate detection, an evaluation harness |
-
-**The headline numbers this project should produce:**
-- Label accuracy vs. maintainers (e.g., "matched maintainer type labels 84% of the time")
-- Duplicate detection precision/recall
-- Cost per issue and latency per issue
-- Share of issues handled automatically vs. sent to human review
-- Comparison: API model vs. local model (Ollama/Llama), for cost vs. accuracy
+v1 is the classifier and its evaluation, scoped to 2–3 days. The full triage workflow (duplicates, routing, human review, draft replies) is v2.
 
 ## Ground rules
 
-- **Shadow mode only. Never post to the real repo.** The agent reads public issues and writes its results to our own database, a Slack channel, and optionally a private mirror repo we own. Spamming a real project's issue tracker would hurt the portfolio, not help it.
-- **Real data only.** No synthetic issues, except for unit tests.
-- **Every number in the README has to come from the eval harness.** No estimates.
+- **Read-only. Never post to the real repo.** v1 only reads public issues and writes local files.
+- **Real data only.** No synthetic issues, except in unit tests.
+- **Every number in the README has to come from the eval script's output.** No estimates.
+- **The test set stays held out.** Prompts are tuned on the dev set only.
 
-## Target repository
+## v1 scope
 
-**Default choice:** `microsoft/vscode`. It's high volume and labeled thoroughly: issue types, feature areas, and duplicates closed with a duplicate label. VS Code also runs its own triage bot, which gives us a baseline to compare against.
+1. **Pull** about 2,000 closed `microsoft/vscode` issues with their labels.
+2. **Classify** each issue's type and feature area with Claude, from its title and body only.
+3. **Evaluate** predictions against the existing labels on a held-out test set.
+4. **Report** the real numbers in the README.
 
-**Backup:** another large repo with consistent labels. Phase 0 checks whether the labels are good enough before we commit to a repo.
-
-## What the agent does (per new issue)
-
-1. **Ingest.** A new issue arrives, either by polling or by webhook from the mirror repo.
-2. **Classify type:** bug, feature request, question, or docs.
-3. **Route by area:** predict the feature-area label, such as editor, terminal, or extensions.
-4. **Check for duplicates:** embed the issue, search similar past issues (pgvector), and have the LLM confirm or reject the top candidates.
-5. **Check completeness:** does a bug report have version, OS, and repro steps? If not, list what's missing.
-6. **Draft a first reply:** ask for the missing info, link a likely duplicate, or acknowledge the issue.
-7. **Score confidence.** High confidence: auto-apply the result to our DB or mirror. Low confidence: send it to the human review queue in Slack with Approve / Edit / Reject.
-8. **Log everything:** inputs, outputs, model, tokens, cost, latency, and any errors.
-
-## Architecture
+### Architecture
 
 ```
-GitHub API (public issues) ──poll/webhook──▶ n8n (orchestration, Docker)
-                                               │
-                                               ├─▶ Python service (FastAPI): LLM steps, embeddings, dup search
-                                               │        │
-                                               │        └─▶ Postgres + pgvector (issues, embeddings, results, logs)
-                                               │
-                                               ├─▶ Slack: human review queue + error alerts
-                                               └─▶ n8n Error Workflow: retries, fallbacks, alerting
+GitHub API ──▶ pull script ──▶ local JSONL ──▶ dev / test split
+                                                    │
+                                                    ▼
+                               prompts/ ──▶ classifier (Claude API)
+                                                    │
+                                                    ▼
+                                     predictions + usage log (JSONL)
+                                                    │
+                                                    ▼
+                                        eval script ──▶ report ──▶ README
 ```
 
-- **n8n** owns the workflow: triggers, branching, retries, the human review step, and alerts.
-- **Python (FastAPI)** owns the heavy logic: prompts, model calls, embeddings, scoring. It's testable code, not logic buried in n8n nodes.
-- **Postgres + pgvector** is one database for both relational data and vector search.
-- **Docker Compose** runs everything locally with one command.
-- **Later:** deploy to AWS (EC2 or ECS for n8n plus the service, RDS or a container for Postgres).
+These are Python scripts and local files. v1 has no server, database, or orchestrator.
 
-### Error handling & reliability (an explicit portfolio point)
+### Labels being predicted
 
-- Respect GitHub API rate limits: read the rate-limit response headers, back off, and resume.
-- Retry LLM and API calls with exponential backoff. Fall back to a cheaper or secondary model on repeated failure.
-- Use a dead-letter table for issues that fail after retries, plus a Slack alert.
-- Make processing idempotent: reprocessing the same issue must not create duplicates.
-- Use structured logs, one row per pipeline step.
+- **Type:** one of `bug`, `feature-request`, or `question` (the repo's label is `*question`). Docs is dropped as a type because no docs type label turned up in the data check.
+- **Area:** one of a fixed list of feature-area labels, plus `other` for the long tail. The list is built from the pulled data, excluding the test set. Issues with no area label are left out of area scoring.
 
-## Evaluation harness
+### Sampling
 
-- **Backfill:** pull a few thousand *closed* issues that have maintainer labels.
-- **Split:** history set (the searchable pool for duplicate checks) and test set (held out, never used while tuning prompts).
-- **Metrics:** per-label precision/recall/F1 for type and area, duplicate precision/recall, cost per issue, p50/p95 latency, and the share of issues routed to human review.
-- **Baselines:** (a) always predict the most common label, and (b) a keyword-rules version. The LLM pipeline has to beat both.
-- **Model comparison:** an API model vs. local Llama via Ollama on the same test set.
-- The output is a markdown/HTML report that's regenerated with every run.
+- **Pool:** closed issues created Oct 2025–Sep 2026 with exactly one type label.
+- **Main set:** 2,000 issues drawn at random with a fixed seed, keeping the pool's natural mix of types (`data/issues.jsonl`).
+- **Extra questions:** every question in the pool that wasn't drawn (`data/questions_extra.jsonl`).
 
-## Phases
+### Data check (2026-12-23)
 
-| Phase | Weeks | Deliverable |
-|---|---|---|
-| 0. Setup & data check | Wk 1 (first half) | Repo scaffold, Docker Compose (Postgres + n8n), GitHub API client, backfill script, label-quality check on the target repo |
-| 1. Eval harness + classifier | Wk 1–2 | Type and area classification, baselines, first accuracy report |
-| 2. Duplicates + completeness | Wk 2 | Embeddings, pgvector search, LLM confirmation, completeness checker, report updated |
-| 3. n8n workflow | Wk 3 | End-to-end flow: trigger → service → confidence branch → Slack human review → log; error workflow + alerts; rate-limit handling |
-| 4. Polish & ship | Wk 4 | Cost/latency dashboard, README with real numbers, architecture diagram, design doc, 3-min demo video, n8n workflow JSON committed |
-| 5. Stretch | Jan | AWS deployment, OAuth2 GitHub App on the mirror repo, local vs. API model write-up |
+A quick look at 500 closed issues: up to 100 each from the 10th–20th of Oct 2025 and Jan, Apr, Jul and Sep 2026. These numbers guide the design and are not results.
 
-## Non-goals
+- 120 of 500 had exactly one type label, and none had more than one. Many of the rest were duplicates, spam, or closed for missing information.
+- 84 of those 120 also had what looks like an area label, spread over 39 different labels.
+- For issues created Oct 2025–Sep 2026, GitHub search counts 6,248 closed `bug`, 2,265 `feature-request`, and 244 `*question`.
+
+### Evaluation
+
+- **Type metrics (required):** precision, recall, and F1 for each type, plus macro-F1 and overall accuracy.
+- **Type baseline (required):** the report shows the same metrics for "always guess `bug`" next to the classifier's. The classifier has to beat it. Macro-F1 matters because always guessing `bug` gets high accuracy while missing every other type.
+- **Area metrics:** the same metrics per area label, next to an "always guess the most common area" baseline.
+- **Cost and latency** per issue.
+- **Extra questions:** questions that weren't sampled are scored in a separate section and never mixed into overall accuracy, macro-F1, or any other main-set number. Every issue in that set is a question, so it can only measure recall. Question precision and F1 come from the main test set.
+- **Output:** a markdown report, regenerated on every run.
+
+### Known limits (state these in the README)
+
+- **The eval only covers issues that maintainers gave a type label.** That was 120 of the 500 issues in the data check (24%). The README must say this next to the results, because accuracy on the other issues is unknown.
+- Some labels may have been applied by VS Code's own triage bot rather than by a person.
+- Issue text is as it reads today, so it may have been edited after triage.
+- `question` is rare, so its scores will be noisy.
+
+### Steps
+
+| Step | Deliverable |
+|---|---|
+| 1. Pull | Issue-pull script, local dataset, label summary |
+| 2. Classify | Dev/test split, area list, prompts, classifier with usage logging |
+| 3. Evaluate | Eval script, baseline, report on the held-out test set |
+| 4. Write up | README with real numbers, setup steps, and known limits |
+
+### Open decisions
+
+- Split sizes, and whether to split randomly or by date (step 2)
+- Which Claude model to use (step 2)
+
+## v2 (deferred)
+
+**Features**
+- **Duplicate detection:** embed issues, search past issues with pgvector, and have the LLM confirm the top candidates. Measured by precision/recall.
+- **Completeness check:** does a bug report have version, OS, and repro steps? If not, list what's missing.
+- **Draft first reply:** ask for missing info, link a likely duplicate, or acknowledge the issue.
+- **Confidence routing:** auto-apply high-confidence results to our own database or mirror repo, and send the rest to human review.
+
+**Infrastructure**
+- **n8n:** triggers, branching, retries, and an error workflow. The heavy logic stays in Python.
+- **Slack:** review queue with Approve / Edit / Reject, plus error alerts.
+- **FastAPI service:** exposes the classifier to n8n.
+- **Postgres + pgvector:** one database for issues, embeddings, results, and logs.
+- **Docker Compose:** runs everything locally with one command.
+- **AWS:** EC2 or ECS for the services, RDS or a container for Postgres.
+- **Reliability:** dead-letter table, fallback model, idempotent processing.
+
+**Evaluation**
+- Keyword-rules baseline
+- API model vs. local Llama (Ollama) on cost and accuracy
+- Share of issues handled automatically vs. sent to review
+
+**Presentation**
+- Cost/latency dashboard, design doc, and demo video
+- OAuth2 GitHub App on a mirror repo we own
+
+## Non-goals (v1 and v2)
 
 - Posting to the real upstream repo
 - Training or fine-tuning models
-- A polished web UI. Slack plus a simple report page is enough.
+- A polished web UI
 
-## Interview talking points to capture as we go
+## Portfolio goals
 
-Keep a running `DECISIONS.md`. For each decision, record what we chose, what the alternatives were, and why. Examples:
-- Why logic lives in Python rather than inside n8n nodes
-- How the confidence threshold was picked (the tradeoff between accuracy and human-review volume)
-- How rate limits and failures are handled
-- What it costs per 1,000 issues, and how to cut that cost
+| Target role | What v1 shows | What v2 adds |
+|---|---|---|
+| Forward Deployed Engineer | Messy real-world data turned into a measured result | An end-to-end automated workflow |
+| Solutions Engineer | Clear scoping and tradeoff decisions | Architecture, design doc, demo |
+| AI Automation Engineer | API integration, rate limits, cost logging | n8n, webhooks, Slack review, alerting |
 
-## Open decisions (confirm before Phase 1)
-
-- Target repo (default `microsoft/vscode`)
-- LLM provider for the main pipeline (default: Anthropic Claude API; Ollama/Llama for comparison)
-- Embedding model (default: a small hosted embedding model; a local one as an option)
+Record each meaningful choice in `DECISIONS.md`: what we chose, the alternatives, and why.
