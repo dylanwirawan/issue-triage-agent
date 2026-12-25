@@ -46,7 +46,7 @@ These are Python scripts and local files. v1 has no server, database, or orchest
 
 - **Pool:** closed issues created Oct 2025–Sep 2026 with exactly one type label.
 - **Main set:** 2,000 issues drawn at random with a fixed seed, keeping the pool's natural mix of types (`data/issues.jsonl`).
-- **Extra questions:** every question in the pool that wasn't drawn (`data/questions_extra.jsonl`).
+- **Extra questions:** every question in the pool that wasn't drawn (`data/questions_extra.jsonl`). This file is only for scoring. Never use it to tune prompts, pick few-shot examples, or choose labels.
 
 ### Data check (2026-12-23)
 
