@@ -78,6 +78,27 @@ A quick look at 500 closed issues: up to 100 each from the 10th–20th of Oct 20
 - **Default:** Claude Haiku 5.5 at low effort.
 - **Switch to Claude Sonnet 5.6 only if both are true on the natural 500 dev issues:** it beats Haiku by at least 3 points on type accuracy or area macro-F1, and a paired bootstrap 95% interval for that same gap excludes zero.
 
+### Test plan (written before any test run)
+
+**Fixed in advance:** prompt v2 (`bfc525bf`), the locked area groups, the test set, and the scoring code. The model is Claude Haiku 5.5 unless Claude Sonnet 5.6 meets the switching rule above on dev. That choice is logged in `DECISIONS.md` before the test run.
+
+**Headline metrics**, each with a 95% interval for both scores and for the gap between them:
+
+1. Type accuracy vs. template rules, on all 1,500 test issues.
+2. Area accuracy vs. "always guess `agents`", on the test issues that have an area label. The report says how many were skipped.
+
+**Secondary metrics:**
+
+- Macro-F1 for type and area
+- Precision, recall, F1, and counts for each type and area
+- Type accuracy on issues with and without hints, each beside its own baselines
+- Question recall, listed separately for the test questions and the 147 extra questions
+- Cost and latency per issue
+
+**How intervals are computed:** bootstrap over issues (2,000 resamples) for accuracy, macro-F1, and gaps, and Wilson intervals for question recall.
+
+**After the run:** we report whatever the test shows, including results that are worse than dev or no better than a baseline. The prompt, area groups, and model don't change afterward. If a bug in the scoring code turns up, we fix it, rescore the saved predictions, and say so in the README.
+
 ### The final run
 
 - It needs an explicit `--final` flag and committed code and prompt, and it runs once.
