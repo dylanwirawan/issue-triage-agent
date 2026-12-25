@@ -56,6 +56,24 @@
 
 **Why:** Rerunning after seeing results would turn the test set into a second dev set. Network failures say nothing about accuracy, so they are retried instead of being scored as wrong.
 
+## 2026-12-24: Lock the area groups after reviewing every label in `other`
+
+**Decision:** Move 36 labels out of `other`, then lock the groups. A label moved only if its description or its unscored issues clearly fit a group. `other` drops from 18.1% to 14.8% of unscored issues with an area label.
+
+- **terminal (1):** `agent-sandbox`
+- **chat (4):** `capi`, `agent-plugins`, `customizations-marketplace`, `github-mcp-server`
+- **agents (2):** `remote-session-tools`, `mulit-chat-sessions` (GitHub's spelling)
+- **editor (8):** `markdown-ext`, `markdown`, `font-token-customization`, `ghost-text`, `bracket-pair-colorization`, `unicode-highlight`, `inlay-hints`, `monaco-editor`
+- **workbench (21):** `icons-product`, `outline`, `simple-file-dialog`, `native-file-dialog`, `dialogs`, `zoom`, `breadcrumbs`, `settings-search`, `keybindings-editor`, `open-editors`, `list-widget`, `tree-widget`, `error-list`, `command-center`, `webview-views`, `timeline`, `tree-sticky-scroll`, `dropdown`, `grid-widget`, `icons-widget`, `splitview-widget`
+
+**Kept in `other`:**
+- `dictation` and `voice-mode` have no description, and their issues are spread across chat, the Agents window, and the terminal. No single group fits.
+- `keybindings` covers shortcuts for many different features. Only `keybindings-editor`, the Keyboard Shortcuts screen, is clearly workbench.
+
+**Alternatives:** Move only the labels that caused dev errors, or keep adjusting the groups while tuning the prompt.
+
+**Why:** v1's dev errors showed that `other` held labels that fit better elsewhere. Fixing only the labels behind those errors would bend the answer key toward the model's guesses, so every label in `other` was reviewed by the same rule. The groups are locked because changing them changes the answer key, which would make prompt versions impossible to compare. A test fails if the mapping changes.
+
 ## Prompt log
 
 Dev scores come from `scripts/report_run.py`. Type uses the natural 500 dev issues, and area uses the 364 of them with an area label. Question recall is listed separately for the 14 dev questions and the 40 tuning questions. The prompt ID is the start of the prompt file's SHA-256 hash, which is also in the run folder's name.

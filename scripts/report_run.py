@@ -52,11 +52,11 @@ def print_comparison(truths: list[set[str]], guesses: dict[str, list[str | None]
         print(f"  {first} minus {name.lower()}: {gap:+.1%} accuracy ({pct(interval)})")
 
     for name, predictions in guesses.items():
-        print(f"\n  {name:<21}{'count':>6}{'precision':>11}{'recall':>8}{'F1':>7}")
+        print(f"\n  {name:<21}{'count':>6}{'precision':>11}{'recall':>8}{'out of':>8}{'F1':>7}")
         for label, s in label_scores(truths, predictions)["labels"].items():
             print(
                 f"  {label:<21}{s['count']:>6}{s['precision']:>11.1%}"
-                f"{s['recall']:>8.1%}{s['f1']:>7.3f}"
+                f"{s['recall']:>8.1%}{s['recall_of']:>8}{s['f1']:>7.3f}"
             )
 
 

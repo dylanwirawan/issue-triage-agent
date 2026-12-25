@@ -22,19 +22,29 @@ AREAS = (
 )
 
 # --- GitHub label -> area group ---------------------------------------------
+# Locked on 2026-12-24 (see DECISIONS.md). Changing this changes the answer key, so scores
+# from before and after a change can't be compared. A test fails if the mapping changes.
 
 _GROUP_LABELS = {
     "agents": """agents agents-window agents-bar agents-new-session agents-changes agents-mobile
         agent-host agent-host-protocol agent-host-codex copilot-cli-agent claude-agent codex-agent
         chat-agents-view chat-cloud-agent chat-external-agent chat-claude-agent
-        chat-cli-integration automations sessions-list multi-chat-sessions""",
-    "chat": "chat mcp ai-customizations fetch-tool panel-chat quick-chat context-widget",
+        chat-cli-integration automations sessions-list multi-chat-sessions mulit-chat-sessions
+        remote-session-tools""",
+    "chat": """chat mcp ai-customizations fetch-tool panel-chat quick-chat context-widget
+        capi agent-plugins customizations-marketplace github-mcp-server""",
+    "terminal": "agent-sandbox",
     "models": """model-picker model-byok model-upgrade chat-lm-management auto-model
         gemini claude gpt xai""",
     "editor": """NES NES-ux NES-extension suggest inline-completions inline-suggestions-quality
-        snippets diff-editor multi-diff-editor markdown-editor""",
+        snippets diff-editor multi-diff-editor markdown-editor markdown-ext markdown
+        font-token-customization ghost-text bracket-pair-colorization unicode-highlight
+        inlay-hints monaco-editor""",
     "workbench": """layout titlebar menus quick-pick quick-open file-explorer settings-editor
-        tree-views themes 2026-themes""",
+        tree-views themes 2026-themes icons-product outline simple-file-dialog native-file-dialog
+        dialogs zoom breadcrumbs settings-search keybindings-editor open-editors error-list
+        command-center webview-views timeline tree-sticky-scroll list-widget tree-widget
+        dropdown grid-widget icons-widget splitview-widget""",
     "browser-integration": "browser-integration simple-browser",
     "source-control": "git scm github pull-requests",
     "accessibility": "accessibility accessibility-signal",

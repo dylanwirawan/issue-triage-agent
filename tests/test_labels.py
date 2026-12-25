@@ -1,9 +1,11 @@
 """Tests for the label rules, and that the prompt covers every label."""
 
+import hashlib
 import re
 
 import pytest
 
+from service import labels
 from service.classify import load_prompt
 from service.labels import AREAS, TYPES, area_group, area_groups, template_rules_type, type_hint
 
@@ -22,7 +24,13 @@ from service.labels import AREAS, TYPES, area_group, area_groups, template_rules
         ("NES", "editor"),
         ("workbench-tabs", "workbench"),
         ("scm", "source-control"),
+        ("agent-sandbox", "terminal"),
+        ("agent-plugins", "chat"),
+        ("markdown-ext", "editor"),
+        ("error-list", "workbench"),
         ("dictation", "other"),
+        ("voice-mode", "other"),
+        ("keybindings", "other"),
         ("a-label-nobody-has-seen", "other"),
         ("verified", None),
         ("bug", None),
@@ -35,6 +43,19 @@ from service.labels import AREAS, TYPES, area_group, area_groups, template_rules
 )
 def test_area_group(label, group):
     assert area_group(label) == group
+
+
+def test_area_groups_are_locked():
+    """If this fails, the answer key changed and every saved run needs rescoring."""
+    rules = repr(
+        [
+            sorted(labels._EXACT.items()),
+            labels._PREFIXES,
+            sorted(labels._NOT_AREA),
+            labels._NOT_AREA_PATTERN.pattern,
+        ]
+    )
+    assert hashlib.sha256(rules.encode()).hexdigest()[:12] == "f95277d08a94"
 
 
 def test_area_groups_ignores_labels_that_are_not_areas():

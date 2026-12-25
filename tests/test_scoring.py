@@ -10,10 +10,10 @@ def test_single_label_scores():
     scores = label_scores(truths, ["bug", "bug", "feature", "feature", "bug"])
     assert scores["accuracy"] == pytest.approx(3 / 5)
     assert scores["labels"]["bug"] == pytest.approx(
-        {"count": 3, "precision": 2 / 3, "recall": 2 / 3, "f1": 2 / 3}
+        {"count": 3, "recall_of": 3, "precision": 2 / 3, "recall": 2 / 3, "f1": 2 / 3}
     )
     assert scores["labels"]["feature"] == pytest.approx(
-        {"count": 1, "precision": 1 / 2, "recall": 1, "f1": 2 / 3}
+        {"count": 1, "recall_of": 1, "precision": 1 / 2, "recall": 1, "f1": 2 / 3}
     )
     assert scores["labels"]["question"]["f1"] == 0
     assert scores["macro_f1"] == pytest.approx((2 / 3 + 2 / 3 + 0) / 3)
@@ -23,6 +23,8 @@ def test_matching_any_of_several_groups_is_fully_correct():
     scores = label_scores([{"chat", "agents"}, {"chat"}], ["agents", "chat"])
     assert scores["accuracy"] == 1
     assert scores["labels"]["chat"]["recall"] == 1
+    # Both issues have "chat", but the first was matched as "agents", so recall is out of 1.
+    assert (scores["labels"]["chat"]["count"], scores["labels"]["chat"]["recall_of"]) == (2, 1)
 
 
 def test_missing_every_group_counts_against_each_of_them():

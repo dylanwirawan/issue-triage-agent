@@ -40,7 +40,7 @@ These are Python scripts and local files. v1 has no server, database, or orchest
 ### Labels being predicted
 
 - **Type:** one of `bug`, `feature-request`, or `question` (the repo's label is `*question`). Docs is dropped as a type because no docs type label turned up in the data check.
-- **Area:** one of 11 groups: `agents`, `chat`, `terminal`, `models`, `editor`, `workbench`, `browser-integration`, `source-control`, `accessibility`, `install-update`, or `other`. Each covers several related labels. The groups were chosen using label descriptions and unscored issues only.
+- **Area:** one of 11 groups: `agents`, `chat`, `terminal`, `models`, `editor`, `workbench`, `browser-integration`, `source-control`, `accessibility`, `install-update`, or `other`. Each covers several related labels. The groups were chosen using label descriptions and unscored issues only, and locked on 2026-12-24.
 
 ### Sampling
 

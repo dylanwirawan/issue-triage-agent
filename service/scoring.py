@@ -38,11 +38,14 @@ def label_scores(truths: Sequence[set[str]], predictions: Sequence[str | None]) 
     labels = {}
     for label in sorted(support, key=lambda name: (-support[name], name)):
         hit = hits.get(label, 0)
+        # Leaves out issues where the prediction matched another of the issue's labels.
+        recall_of = hit + misses.get(label, 0)
         precision = ratio(hit, hit + false_alarms.get(label, 0))
-        recall = ratio(hit, hit + misses.get(label, 0))
+        recall = ratio(hit, recall_of)
         f1 = 2 * precision * recall / (precision + recall) if hit else 0.0
         labels[label] = {
             "count": support[label],
+            "recall_of": recall_of,
             "precision": precision,
             "recall": recall,
             "f1": f1,
