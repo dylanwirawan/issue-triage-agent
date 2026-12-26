@@ -2,17 +2,14 @@
 
 Read `SPEC.md` first. It defines the goals, architecture, phases, and ground rules.
 
-## About me
+## Environment
 
-- I'm building this as a portfolio project for Forward Deployed Engineer, Solutions Engineer, and AI Automation Engineer roles.
-- I have to be able to explain every design decision in interviews. **Teaching matters as much as shipping.**
-- I'm comfortable with Python, FastAPI, n8n, and LLM APIs. I'm newer to Docker, pgvector, AWS, and production error handling.
-- Environment: **Windows with Git Bash.** Watch for path issues (use forward slashes, quote paths with spaces) and localhost quirks between Docker containers and the host (use `host.docker.internal` or the Compose service names, not `localhost`, from inside containers).
+- **Windows with Git Bash.** Watch for path issues (use forward slashes, quote paths with spaces) and localhost quirks between Docker containers and the host (use `host.docker.internal` or the Compose service names, not `localhost`, from inside containers).
 
 ## How to work with me
 
 1. **Plan before coding.** For any non-trivial task, propose a short plan (files to touch, approach, tradeoffs) and wait for my OK.
-2. **Explain as you go.** After writing code, summarize what it does and why in a few sentences, and point out anything I should understand before an interview.
+2. **Explain as you go.** After writing code, summarize what it does and why in a few sentences, and point out any non-obvious design choices.
 3. **Small steps.** One phase or sub-task at a time. Keep each change reviewable.
 4. **Record decisions.** When we make a meaningful design choice, add an entry to `DECISIONS.md`: the decision, the alternatives, and why.
 5. **Never post to the real upstream GitHub repo.** Shadow mode only (see SPEC.md).

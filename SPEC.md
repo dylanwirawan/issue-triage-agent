@@ -154,12 +154,6 @@ A quick look at 500 closed issues: up to 100 each from the 10th–20th of Oct 20
 - Training or fine-tuning models
 - A polished web UI
 
-## Portfolio goals
-
-| Target role | What v1 shows | What v2 adds |
-|---|---|---|
-| Forward Deployed Engineer | Messy real-world data turned into a measured result | An end-to-end automated workflow |
-| Solutions Engineer | Clear scoping and tradeoff decisions | Architecture, design doc, demo |
-| AI Automation Engineer | API integration, rate limits, cost logging | n8n, webhooks, Slack review, alerting |
+## Decision log
 
 Record each meaningful choice in `DECISIONS.md`: what we chose, the alternatives, and why.

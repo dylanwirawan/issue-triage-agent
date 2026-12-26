@@ -110,6 +110,22 @@
 
 **Why:** The Haiku run costs about $0.41 and shows whether the dev tradeoff holds on unseen issues. Naming the headline model first matters: picking the winner after seeing test scores would make the result look better than it is.
 
+## 2026-12-25: Publish per-issue results without the issue text
+
+**Decision:** Commit a generated test report and one CSV per model to `eval/`. The CSVs hold issue numbers, maintainer labels, and predictions, but no titles or bodies.
+
+**Alternatives:** Publish only the summary scores, or publish the full dataset.
+
+**Why:** `data/` is gitignored, so without the CSVs nobody else could check the scores against individual issues. The text belongs to the people who wrote it, and anyone can look an issue up by its number. The cost is that the CSVs alone can't reproduce the template-rules baseline, which reads the text.
+
+## 2026-12-25: Check the scores without automated issues, after the test run
+
+**Decision:** Add a check to the test report that leaves out test issues labeled `error-telemetry`, `ai-generated`, `ai-analyzed`, or `ai-triaged`. It is marked as added after the test run, and the headline numbers don't change.
+
+**Alternatives:** Leave it out, or remove these issues from the headline scores.
+
+**Why:** Issues that a tool wrote or triaged could be easier to classify and inflate the scores. Without them, Sonnet gets 89.9% on type instead of 90.5%, and 85.7% on area instead of 85.2%, so they don't explain the result. Changing the headline after seeing the scores would break the test plan.
+
 ## Prompt log
 
 Dev scores come from `scripts/report_run.py`. Type uses the natural 500 dev issues, and area uses the 364 of them with an area label. Question recall is listed separately for the 14 dev questions and the 40 tuning questions. The prompt ID is the start of the prompt file's SHA-256 hash, which is also in the run folder's name.

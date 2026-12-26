@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Personal notes for Claude Code
+CLAUDE.local.md
+
 # Byte-compiled / cache
 __pycache__/
 *.py[cod]
