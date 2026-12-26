@@ -116,10 +116,10 @@ Dev scores come from `scripts/report_run.py`. Type uses the natural 500 dev issu
 
 | Version | Date | Prompt ID | Commit | Model | Type accuracy | Type macro-F1 | Area accuracy | Area macro-F1 | Question recall | Change |
 |---|---|---|---|---|---|---|---|---|---|---|
-| v1 | 2026-12-24 | `1bf23777` | `aa2fd21` | Claude Haiku 5.5, low effort | 91.2% | 0.675 | 77.2% | 0.770 | 2/14, 12/40 | First version, scored with the original area groups |
-| v1 rescored | 2026-12-24 | `1bf23777` | `4bf0fd6` | same predictions | 91.2% | 0.675 | 80.8% | 0.807 | 2/14, 12/40 | Same predictions, scored with the locked area groups |
-| v2 | 2026-12-24 | `bfc525bf` | `3b4e376` | Claude Haiku 5.5, low effort | 91.4% | 0.679 | 83.8% | 0.818 | 2/14, 12/40 | Area guidance only: chat vs. agents, chat's terminal commands, a clear definition of `other`, and the moved labels |
-| v2 | 2026-12-24 | `bfc525bf` | `cf9b64f` | Claude Sonnet 5.6, low effort | 92.2% | 0.758 | 89.0% | 0.879 | 4/14, 16/40 | Same prompt, different model |
+| v1 | 2026-12-24 | `1bf23777` | `b5d1a13` | Claude Haiku 5.5, low effort | 91.2% | 0.675 | 77.2% | 0.770 | 2/14, 12/40 | First version, scored with the original area groups |
+| v1 rescored | 2026-12-24 | `1bf23777` | `8eac7b2` | same predictions | 91.2% | 0.675 | 80.8% | 0.807 | 2/14, 12/40 | Same predictions, scored with the locked area groups |
+| v2 | 2026-12-24 | `bfc525bf` | `6e663fb` | Claude Haiku 5.5, low effort | 91.4% | 0.679 | 83.8% | 0.818 | 2/14, 12/40 | Area guidance only: chat vs. agents, chat's terminal commands, a clear definition of `other`, and the moved labels |
+| v2 | 2026-12-24 | `bfc525bf` | `95c7f87` | Claude Sonnet 5.6, low effort | 92.2% | 0.758 | 89.0% | 0.879 | 4/14, 16/40 | Same prompt, different model |
 
 v2 vs. v1 rescored, on the same issues: area accuracy +3.0 points (paired 95% interval 0.3 to 5.5), area macro-F1 +0.011 (-0.024 to 0.040), type accuracy +0.2 points (-0.4 to 1.0). v2's area guidance was written after seeing v1's dev errors, so the dev gain may be a little optimistic.
 
