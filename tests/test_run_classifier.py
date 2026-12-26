@@ -96,11 +96,35 @@ def test_run_details_cover_model_prompt_and_data():
 
 
 def test_final_run_needs_committed_code_and_records_the_commit(monkeypatch):
+    monkeypatch.setattr(runner, "FINAL_PROMPT", runner.c.fingerprint("prompt")[:8])
     monkeypatch.setattr(runner, "git", lambda *args: " M prompts/classify.md")
     with pytest.raises(runner.RunError, match="Commit these"):
         runner.describe_run("final", "m", "prompt", items(1))
     monkeypatch.setattr(runner, "git", lambda *a: "" if a[0] == "status" else "abc123")
     assert runner.describe_run("final", "m", "prompt", items(1))["commit"] == "abc123"
+
+
+def test_final_run_needs_the_final_prompt(monkeypatch):
+    monkeypatch.setattr(runner, "git", lambda *a: "" if a[0] == "status" else "abc123")
+    with pytest.raises(runner.RunError, match="must use prompt"):
+        runner.describe_run("final", "m", "a different prompt", items(1))
+    assert runner.describe_run("final", "m", runner.c.load_prompt(), items(1))
+
+
+def test_each_model_gets_exactly_one_final_folder():
+    first = runner.run_name("final", "sonnet", "prompt-1")
+    assert runner.run_name("final", "sonnet", "prompt-2") == first
+    assert runner.run_name("final", "haiku", "prompt-1") != first
+    # Dev runs can be repeated with new prompts.
+    assert runner.run_name("dev", "haiku", "aaaaaaaa1") != runner.run_name("dev", "haiku", "bbbbbbbb1")
+
+
+def test_running_a_finished_run_again_sends_nothing(tmp_path):
+    path = tmp_path / "p.jsonl"
+    do_run(items(3), FakeClassifier(), path)
+    again = FakeClassifier()
+    assert len(do_run(items(3), again, path)) == 3
+    assert again.sent == []
 
 
 @pytest.fixture

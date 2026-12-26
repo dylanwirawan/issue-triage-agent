@@ -5,7 +5,8 @@
     python -m scripts.run_classifier --final    1,500 test issues + 147 scoring-only questions
 
 Results go to data/runs/<name>/. Run the same command again to resume an interrupted run:
-finished issues are not sent again. --final needs committed code and runs only once.
+finished issues are not sent again. --final needs committed code and the final prompt, and
+each model gets one run.
 """
 
 import argparse
@@ -29,6 +30,7 @@ PILOT_SIZE = 20
 PILOT_SEED = 42
 WORKERS = 8
 CODE_PATHS = ["prompts", "service", "scripts"]
+FINAL_PROMPT = "bfc525bf"  # prompt v2, fixed in the test plan in SPEC.md
 
 # Which files each run uses. Each prediction records its file, so scoring can keep them apart.
 SOURCES = {
@@ -81,10 +83,22 @@ def describe_run(run_set: str, model: str, prompt: str, items: list[tuple[str, I
         "issues": len(items),
     }
     if run_set == "final":
+        if not details["prompt"].startswith(FINAL_PROMPT):
+            raise RunError(f"The final run must use prompt {FINAL_PROMPT}, but the file changed")
         if changes := git("status", "--porcelain", "--", *CODE_PATHS):
             raise RunError(f"Commit these before the final run:\n{changes}")
         details["commit"] = git("rev-parse", "HEAD")
     return details
+
+
+def run_name(run_set: str, model: str, prompt_id: str) -> str:
+    """The run's folder name.
+
+    A final run's name leaves out the prompt, so each model has exactly one final folder.
+    """
+    if run_set == "final":
+        return f"final-{model}"
+    return f"{run_set}-{model}-{prompt_id[:8]}"
 
 
 def open_run(run_dir: Path, details: dict) -> None:
@@ -173,7 +187,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Classify a set of issues with Claude.")
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("set", nargs="?", choices=["pilot", "dev"])
-    which.add_argument("--final", action="store_true", help="the one-time test run")
+    which.add_argument("--final", action="store_true", help="the test run, once per model")
     parser.add_argument("--model", default=c.DEFAULT_MODEL, choices=list(c.PRICES))
     parser.add_argument("--max-cost", type=float, default=1.0, help="spending cap in dollars")
     args = parser.parse_args()
@@ -184,8 +198,7 @@ def main() -> None:
     try:
         items = load_items(run_set, DATA_DIR)
         details = describe_run(run_set, args.model, prompt, items)
-        # There is only one final folder, so a second final run can't start.
-        name = "final" if args.final else f"{run_set}-{args.model}-{details['prompt'][:8]}"
+        name = run_name(run_set, args.model, details["prompt"])
         run_dir = DATA_DIR / "runs" / name
         open_run(run_dir, details)
         client = c.make_client()

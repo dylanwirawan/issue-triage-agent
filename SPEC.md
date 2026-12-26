@@ -75,14 +75,15 @@ A quick look at 500 closed issues: up to 100 each from the 10th–20th of Oct 20
 
 ### Model choice
 
-- **Default:** Claude Haiku 5.5 at low effort.
+- **Starting point:** Claude Haiku 5.5 at low effort.
 - **Switch to Claude Sonnet 5.6 only if both are true on the natural 500 dev issues:** it beats Haiku by at least 3 points on type accuracy or area macro-F1, and a paired bootstrap 95% interval for that same gap excludes zero.
+- **Outcome (2026-12-24):** Sonnet met the rule on area macro-F1, so the test run uses Claude Sonnet 5.6 at low effort. See `DECISIONS.md`.
 
 ### Test plan (written before any test run)
 
-**Fixed in advance:** prompt v2 (`bfc525bf`), the locked area groups, the test set, and the scoring code. The model is Claude Haiku 5.5 unless Claude Sonnet 5.6 meets the switching rule above on dev. That choice is logged in `DECISIONS.md` before the test run.
+**Fixed in advance:** prompt v2 (`bfc525bf`), the locked area groups, the test set, the scoring code, and the model. Claude Sonnet 5.6 was chosen on dev by the switching rule above and is the headline, whatever the results show.
 
-**Headline metrics**, each with a 95% interval for both scores and for the gap between them:
+**Headline metrics (Sonnet only)**, each with a 95% interval for both scores and for the gap between them:
 
 1. Type accuracy vs. template rules, on all 1,500 test issues.
 2. Area accuracy vs. "always guess `agents`", on the test issues that have an area label. The report says how many were skipped.
@@ -94,6 +95,7 @@ A quick look at 500 closed issues: up to 100 each from the 10th–20th of Oct 20
 - Type accuracy on issues with and without hints, each beside its own baselines
 - Question recall, listed separately for the test questions and the 147 extra questions
 - Cost and latency per issue
+- Claude Haiku 5.5 with the same prompt on the same issues, compared with Sonnet using paired bootstrap intervals. This shows what the extra cost buys. It can't change which model is the headline.
 
 **How intervals are computed:** bootstrap over issues (2,000 resamples) for accuracy, macro-F1, and gaps, and Wilson intervals for question recall.
 
@@ -101,7 +103,7 @@ A quick look at 500 closed issues: up to 100 each from the 10th–20th of Oct 20
 
 ### The final run
 
-- It needs an explicit `--final` flag and committed code and prompt, and it runs once.
+- It needs an explicit `--final` flag, committed code, and prompt v2. Each model gets exactly one run.
 - An interrupted run can resume only with the same commit, prompt, model, and data. Finished issues are not sent again.
 
 ### Known limits (state these in the README)

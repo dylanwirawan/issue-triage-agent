@@ -84,6 +84,32 @@
 
 **What got worse:** `models` F1 fell from 0.848 to 0.759. Recall went from 14 of 15 to 11 of 15, and all 3 newly wrong answers were bring-your-own-key issues sent to agents or terminal. `accessibility` F1 fell from 0.667 to 0.571, on 8 issues. Area macro-F1 showed no clear gain (+0.011, interval -0.024 to 0.040). A v3 would be chasing a handful of dev issues, which risks fitting the prompt to dev instead of improving it.
 
+## 2026-12-24: Switch to Claude Sonnet 5.6 for the test run
+
+**Decision:** Use Claude Sonnet 5.6 at low effort with prompt v2.
+
+**Alternatives:** Stay on Claude Haiku 5.5.
+
+**Why:** Sonnet met the switching rule set before it was run. The rule needed a gain of at least 3 points on type accuracy or area macro-F1, with a paired 95% interval that excludes zero. Both models ran on the same dev issues with the same prompt.
+
+| | Haiku 5.5 | Sonnet 5.6 | Gap (paired 95% interval) | Meets the rule |
+|---|---|---|---|---|
+| Type accuracy | 91.4% | 92.2% | +0.8 points (-1.0 to 2.6) | No |
+| Area macro-F1 | 0.818 | 0.879 | +0.061 (0.021 to 0.109) | Yes |
+| Area accuracy | 83.8% | 89.0% | +5.2 points (2.2 to 8.2) | Not part of the rule |
+| Cost per 1,000 issues | $0.25 | $5.40 | about 22 times as much | |
+| Median / p95 latency | 0.60s / 4.17s | 0.97s / 4.25s | | |
+
+**The cost tradeoff:** Sonnet costs about $5.15 more per 1,000 issues. For issues with an area label, that buys about 52 more correct areas per 1,000, or roughly 10 cents per extra correct answer. That's worth it for routing by area. There's no clear gain on type accuracy, so if only the type mattered, Haiku would be the better value.
+
+## 2026-12-25: Run Haiku on the test set too, as a secondary comparison
+
+**Decision:** Run both models on the test set with prompt v2, once each. Sonnet's results are the headline whatever they show. Haiku's are reported beside them.
+
+**Alternatives:** Test only Sonnet, or test both and headline the better one.
+
+**Why:** The Haiku run costs about $0.41 and shows whether the dev tradeoff holds on unseen issues. Naming the headline model first matters: picking the winner after seeing test scores would make the result look better than it is.
+
 ## Prompt log
 
 Dev scores come from `scripts/report_run.py`. Type uses the natural 500 dev issues, and area uses the 364 of them with an area label. Question recall is listed separately for the 14 dev questions and the 40 tuning questions. The prompt ID is the start of the prompt file's SHA-256 hash, which is also in the run folder's name.
@@ -93,6 +119,7 @@ Dev scores come from `scripts/report_run.py`. Type uses the natural 500 dev issu
 | v1 | 2026-12-24 | `1bf23777` | `aa2fd21` | Claude Haiku 5.5, low effort | 91.2% | 0.675 | 77.2% | 0.770 | 2/14, 12/40 | First version, scored with the original area groups |
 | v1 rescored | 2026-12-24 | `1bf23777` | `4bf0fd6` | same predictions | 91.2% | 0.675 | 80.8% | 0.807 | 2/14, 12/40 | Same predictions, scored with the locked area groups |
 | v2 | 2026-12-24 | `bfc525bf` | `3b4e376` | Claude Haiku 5.5, low effort | 91.4% | 0.679 | 83.8% | 0.818 | 2/14, 12/40 | Area guidance only: chat vs. agents, chat's terminal commands, a clear definition of `other`, and the moved labels |
+| v2 | 2026-12-24 | `bfc525bf` | `cf9b64f` | Claude Sonnet 5.6, low effort | 92.2% | 0.758 | 89.0% | 0.879 | 4/14, 16/40 | Same prompt, different model |
 
 v2 vs. v1 rescored, on the same issues: area accuracy +3.0 points (paired 95% interval 0.3 to 5.5), area macro-F1 +0.011 (-0.024 to 0.040), type accuracy +0.2 points (-0.4 to 1.0). v2's area guidance was written after seeing v1's dev errors, so the dev gain may be a little optimistic.
 

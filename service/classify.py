@@ -12,7 +12,7 @@ from service.labels import AREAS, TYPES
 
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "classify.md"
 
-DEFAULT_MODEL = "claude-haiku-5-5"
+DEFAULT_MODEL = "claude-sonnet-5-6"  # chosen on dev, see DECISIONS.md
 EFFORT = "low"
 MAX_TOKENS = 2048  # leaves room for thinking, which counts toward this limit
 MAX_ANSWERS = 2  # one retry when the answer is refused or invalid
